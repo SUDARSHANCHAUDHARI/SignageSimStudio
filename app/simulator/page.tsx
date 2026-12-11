@@ -157,6 +157,7 @@ export default function SimulatorPage() {
           contentDescription: contentDescription || undefined,
         }),
       })
+      if (!res.ok) return // error body has no review fields; keep previous review
       const data = (await res.json()) as ReviewResult
       setReview(data)
     } catch {
