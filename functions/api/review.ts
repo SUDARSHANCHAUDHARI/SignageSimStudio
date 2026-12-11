@@ -3,6 +3,7 @@
 // app can be a static export + Functions on Cloudflare Pages.
 import { chat, type AIProvider } from '../../lib/ai'
 import type { ReviewResult } from '../../lib/types'
+import { ROOM_TEMPLATES } from '../../lib/templates'
 
 const SYSTEM_PROMPT = `You are a digital signage design expert. Analyze this display placement and return JSON with exactly these keys:
 - score: number 0-100
@@ -23,6 +24,7 @@ interface ReviewRequest {
 
 const MAX_CONTENT_DESCRIPTION_CHARS = 2_000
 const ALLOWED_ORIENTATIONS = new Set(['landscape', 'portrait'])
+const TEMPLATE_IDS = new Set(ROOM_TEMPLATES.map((t) => t.id))
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -60,8 +62,8 @@ export const onRequestPost = async (context: { request: Request }): Promise<Resp
   }
 
   const { templateId, displayWidthPct, viewingDistanceM, orientation, contentDescription } = body
-  if (!templateId || typeof templateId !== 'string') {
-    return json({ error: 'templateId is required' }, 400)
+  if (typeof templateId !== 'string' || !TEMPLATE_IDS.has(templateId)) {
+    return json({ error: 'templateId must be a known template id' }, 400)
   }
   if (!ALLOWED_ORIENTATIONS.has(orientation)) {
     return json({ error: 'orientation must be landscape or portrait' }, 400)
@@ -71,6 +73,9 @@ export const onRequestPost = async (context: { request: Request }): Promise<Resp
   }
   if (typeof viewingDistanceM !== 'number' || viewingDistanceM < 1 || viewingDistanceM > 20) {
     return json({ error: 'viewingDistanceM must be between 1 and 20' }, 400)
+  }
+  if (contentDescription !== undefined && typeof contentDescription !== 'string') {
+    return json({ error: 'contentDescription must be a string' }, 400)
   }
   if (contentDescription && contentDescription.length > MAX_CONTENT_DESCRIPTION_CHARS) {
     return json({ error: `contentDescription must be ${MAX_CONTENT_DESCRIPTION_CHARS} characters or fewer` }, 413)
@@ -99,6 +104,10 @@ Return JSON only.`
     const raw = await chat(SYSTEM_PROMPT, userMessage, { provider, apiKey })
     const cleaned = raw.replace(/```json|```/g, '').trim()
     const result = JSON.parse(cleaned) as ReviewResult
+    // The client renders issues/recommendations as arrays; a malformed model reply would crash it.
+    if (typeof result?.score !== 'number' || !Array.isArray(result.issues) || !Array.isArray(result.recommendations)) {
+      throw new Error('AI response missing required fields')
+    }
     return json(result)
   } catch (err) {
     console.error('AI review error:', err)
