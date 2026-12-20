@@ -82,7 +82,7 @@ Deployed on **Cloudflare Pages** as a static export + Pages Functions:
 
 - Build command `npx next build`, output directory `out`.
 - Compatibility flag `nodejs_compat` (for the AI SDKs).
-- Live at `signagesimstudio.sudarshantechlabs.com`.
+- Live at `simstudio-signage.sudarshantechlabs.com`.
 
 ## Roadmap
 
